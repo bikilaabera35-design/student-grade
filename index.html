@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Grade Calculator</title>
+<style>
+  :root {
+    --bg: #f3f5f7;
+    --card: #ffffff;
+    --ink: #1c2530;
+    --muted: #62707e;
+    --line: #d9e0e6;
+    --blue: #1f4e79;
+    --pass: #1b7f4c;
+    --pass-bg: #e3f5ec;
+    --fail: #b3261e;
+    --fail-bg: #fbe9e7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    background: var(--bg);
+    color: var(--ink);
+    padding: 24px 16px 48px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.8rem; margin: 0 0 4px; color: var(--blue); }
+  .sub { color: var(--muted); margin: 0 0 24px; font-family: system-ui, sans-serif; font-size: .95rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; font-family: system-ui, sans-serif; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px; }
+  label { font-size: .85rem; color: var(--muted); }
+  input {
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 1rem;
+    width: 100%;
+  }
+  input:focus-visible, button:focus-visible { outline: 3px solid #8fb6dc; outline-offset: 1px; }
+  button {
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--blue);
+    color: #fff;
+    font-size: 1rem;
+    cursor: pointer;
+    font-family: system-ui, sans-serif;
+  }
+  button.ghost { background: transparent; color: var(--blue); border: 1px solid var(--blue); }
+  button.small { padding: 6px 10px; font-size: .85rem; background: var(--fail); }
+  .error { color: var(--fail); font-family: system-ui, sans-serif; font-size: .9rem; min-height: 1.2em; margin: 8px 0 0; }
+  table { width: 100%; border-collapse: collapse; font-family: system-ui, sans-serif; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); font-family: system-ui, sans-serif; margin: 0; }
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; font-family: system-ui, sans-serif; margin-bottom: 16px; }
+  .stat { border: 1px solid var(--line); border-radius: 4px; padding: 12px; }
+  .stat b { display: block; font-size: 1.5rem; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: .85rem; color: var(--muted); }
+  .result {
+    padding: 16px;
+    border-radius: 4px;
+    font-size: 1.15rem;
+    font-weight: bold;
+  }
+  .result.pass { background: var(--pass-bg); color: var(--pass); }
+  .result.fail { background: var(--fail-bg); color: var(--fail); }
+  .result small { display: block; font-weight: normal; font-family: system-ui, sans-serif; margin-top: 4px; font-size: .9rem; }
+  .pass-mark { display: flex; gap: 10px; align-items: center; font-family: system-ui, sans-serif; margin-bottom: 16px; }
+  .pass-mark input { width: 90px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Student Grade Calculator</h1>
+  <p class="sub">Enter each subject's grade. You get the average, the cumulative total, and your pass or fail result.</p>
+
+  <div class="card">
+    <div class="pass-mark">
+      <label for="passMark">Pass mark (average):</label>
+      <input id="passMark" type="number" min="0" max="100" value="50">
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="student">Student name</label>
+        <input id="student" type="text" placeholder="e.g. Abel">
+      </div>
+      <div class="field">
+        <label for="subject">Subject</label>
+        <input id="subject" type="text" placeholder="e.g. Math">
+      </div>
+      <div class="field">
+        <label for="grade">Grade (0–100)</label>
+        <input id="grade" type="number" min="0" max="100" placeholder="e.g. 85">
+      </div>
+      <button id="addBtn">Add grade</button>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>Subject</th><th>Grade</th><th>Cumulative total</th><th></th></tr>
+      </thead>
+      <tbody id="list"></tbody>
+    </table>
+    <p class="empty" id="empty">No grades yet. Add the first one above.</p>
+  </div>
+
+  <div class="card" id="resultCard" hidden>
+    <div class="summary">
+      <div class="stat"><span>Subjects</span><b id="count">0</b></div>
+      <div class="stat"><span>Cumulative total</span><b id="total">0</b></div>
+      <div class="stat"><span>Average</span><b id="average">0</b></div>
+    </div>
+    <div class="result" id="result"></div>
+    <p style="margin:16px 0 0"><button class="ghost" id="resetBtn">Start over</button></p>
+  </div>
+</div>
+
+<script>
+  const grades = [];
+
+  const $ = (id) => document.getElementById(id);
+  const studentEl = $("student");
+  const subjectEl = $("subject");
+  const gradeEl = $("grade");
+  const passMarkEl = $("passMark");
+  const errorEl = $("error");
+
+  function addGrade() {
+    const subject = subjectEl.value.trim();
+    const value = parseFloat(gradeEl.value);
+
+    if (!subject) {
+      errorEl.textContent = "Enter a subject name.";
+      subjectEl.focus();
+      return;
+    }
+    if (isNaN(value) || value < 0 || value > 100) {
+      errorEl.textContent = "Enter a grade between 0 and 100.";
+      gradeEl.focus();
+      return;
+    }
+
+    errorEl.textContent = "";
+    grades.push({ subject, value });
+    subjectEl.value = "";
+    gradeEl.value = "";
+    subjectEl.focus();
+    render();
+  }
+
+  function removeGrade(index) {
+    grades.splice(index, 1);
+    render();
+  }
+
+  function render() {
+    const list = $("list");
+    list.innerHTML = "";
+
+    let running = 0;
+    grades.forEach((g, i) => {
+      running += g.value;
+      const tr = document.createElement("tr");
+
+      const tdSubject = document.createElement("td");
+      tdSubject.textContent = g.subject;
+
+      const tdGrade = document.createElement("td");
+      tdGrade.className = "num";
+      tdGrade.textContent = g.value;
+
+      const tdCum = document.createElement("td");
+      tdCum.className = "num";
+      tdCum.textContent = running;
+
+      const tdBtn = document.createElement("td");
+      const btn = document.createElement("button");
+      btn.className = "small";
+      btn.textContent = "Remove";
+      btn.addEventListener("click", () => removeGrade(i));
+      tdBtn.appendChild(btn);
+
+      tr.append(tdSubject, tdGrade, tdCum, tdBtn);
+      list.appendChild(tr);
+    });
+
+    $("empty").hidden = grades.length > 0;
+    $("resultCard").hidden = grades.length === 0;
+    if (grades.length === 0) return;
+
+    const total = grades.reduce((sum, g) => sum + g.value, 0);
+    const average = total / grades.length;
+    const passMark = parseFloat(passMarkEl.value) || 50;
+    const name = studentEl.value.trim() || "Student";
+
+    $("count").textContent = grades.length;
+    $("total").textContent = total.toFixed(1).replace(/\.0$/, "");
+    $("average").textContent = average.toFixed(2);
+
+    const result = $("result");
+    if (average >= passMark) {
+      result.className = "result pass";
+      result.innerHTML = "";
+      result.append(
+        `Congratulations, ${name}! You passed.`,
+        Object.assign(document.createElement("small"), {
+          textContent: `Your average is ${average.toFixed(2)}, which is at or above the pass mark of ${passMark}.`
+        })
+      );
+    } else {
+      result.className = "result fail";
+      result.innerHTML = "";
+      result.append(
+        `${name}, you failed this time.`,
+        Object.assign(document.createElement("small"), {
+          textContent: `Your average is ${average.toFixed(2)}, below the pass mark of ${passMark}. Keep studying and try again.`
+        })
+      );
+    }
+  }
+
+  function reset() {
+    grades.length = 0;
+    studentEl.value = "";
+    errorEl.textContent = "";
+    render();
+  }
+
+  $("addBtn").addEventListener("click", addGrade);
+  $("resetBtn").addEventListener("click", reset);
+  passMarkEl.addEventListener("input", render);
+  studentEl.addEventListener("input", render);
+  [subjectEl, gradeEl].forEach((el) =>
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") addGrade(); })
+  );
+
+  render();
+</script>
+</body>
+</html>
